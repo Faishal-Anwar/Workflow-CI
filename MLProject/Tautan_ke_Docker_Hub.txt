@@ -1,0 +1,10 @@
+Docker Hub Repository:
+https://hub.docker.com/r/faishalanwar/diabetes-risk-model
+
+Cara Pull & Menjalankan Model Serving Lokal:
+1. Pull Docker image dari Docker Hub:
+   docker pull faishalanwar/diabetes-risk-model:latest
+2. Jalankan container serving (port lokal 5002 -> container port 8080):
+   docker run -d --name diabetes-risk-serving -p 5002:8080 faishalanwar/diabetes-risk-model:latest
+3. Uji endpoint health & inference:
+   curl http://127.0.0.1:5002/ping
