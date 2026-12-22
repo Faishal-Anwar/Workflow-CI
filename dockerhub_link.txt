@@ -1,3 +1,4 @@
 Docker Hub Repository: https://hub.docker.com/r/faishalanwar/diabetes-risk-model
 Pull Command: docker pull faishalanwar/diabetes-risk-model:latest
 Run Command: docker run -d --name diabetes-risk-serving -p 5002:8080 faishalanwar/diabetes-risk-model:latest
+# Verified Docker Hub CI push target: faishalanwar/diabetes-risk-model:latest
