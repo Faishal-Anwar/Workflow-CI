@@ -104,7 +104,8 @@ jobs:
         run: |
           mlflow models build-docker \
             --model-uri "runs:/${MLFLOW_RUN_ID}/model" \
-            --name "diabetes-risk-model"
+            --name "diabetes-risk-model" \
+            --env-manager local
 
       - name: Log in to Docker Hub
         if: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' && github.event_name != 'pull_request' }}
