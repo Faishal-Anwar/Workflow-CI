@@ -1,0 +1,13 @@
+name: diabetes-risk-prediction-ci
+
+conda_env: conda.yaml
+
+entry_points:
+  main:
+    parameters:
+      data_dir: {type: string, default: "diabetes_preprocessing"}
+      n_estimators: {type: int, default: 180}
+      learning_rate: {type: float, default: 0.08}
+      max_depth: {type: int, default: 4}
+      subsample: {type: float, default: 0.8}
+    command: "python modelling.py --data-dir {data_dir} --n-estimators {n_estimators} --learning-rate {learning_rate} --max-depth {max_depth} --subsample {subsample}"

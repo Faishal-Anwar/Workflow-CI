@@ -1,0 +1,126 @@
+name: MLflow Project CI - Retrain, Store Artifacts & Push Docker Image
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "mlruns_artifacts/**"
+      - "latest_run_id.txt"
+      - "README.md"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mlflow-ci-pipeline:
+    name: Train MLflow Project, Save Artifacts & Build Docker Model
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Run actions/checkout@v4
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12.7
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.7"
+
+      - name: Check Env
+        run: |
+          python --version
+          pip --version
+          docker --version
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install mlflow==2.19.0 sqlalchemy==2.0.36 scikit-learn==1.5.2 pandas==2.2.3 numpy==1.26.4 matplotlib==3.9.2 seaborn==0.13.2 scipy==1.14.1 joblib==1.4.2
+
+      - name: Set MLflow Tracking URI
+        run: |
+          echo "MLFLOW_TRACKING_URI=file://${{ github.workspace }}/mlruns" >> "$GITHUB_ENV"
+          echo "RUN_ID_OUTPUT_PATH=${{ github.workspace }}/latest_run_id.txt" >> "$GITHUB_ENV"
+
+      - name: Run mlflow project
+        run: |
+          mlflow run MLProject \
+            --env-manager=local \
+            --experiment-name "Diabetes_Risk_CI" \
+            -P n_estimators=180 \
+            -P learning_rate=0.08 \
+            -P max_depth=4 \
+            -P subsample=0.8
+
+      - name: Get latest MLflow run_id
+        id: get_run_id
+        run: |
+          RUN_ID=$(cat "${{ github.workspace }}/latest_run_id.txt" | tr -d '[:space:]')
+          echo "Latest MLflow Run ID: ${RUN_ID}"
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "MLFLOW_RUN_ID=${RUN_ID}" >> "$GITHUB_ENV"
+
+      - name: Collect MLflow artifacts for repository storage
+        run: |
+          rm -rf mlruns_artifacts
+          mkdir -p mlruns_artifacts
+          python - << 'EOF'
+          import os, shutil
+          from pathlib import Path
+          import mlflow
+
+          run_id = os.environ["MLFLOW_RUN_ID"]
+          client = mlflow.tracking.MlflowClient()
+          local_dir = client.download_artifacts(run_id, "", dst_path="mlruns_artifacts")
+          print("Downloaded MLflow artifacts to:", local_dir)
+          for p in sorted(Path("mlruns_artifacts").rglob("*")):
+              print(" -", p)
+          EOF
+
+      - name: Upload artifacts to GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-diabetes-model-artifacts
+          path: mlruns_artifacts/
+
+      - name: Upload artifacts to GitHub Repository
+        if: github.event_name != 'pull_request'
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add mlruns_artifacts/ latest_run_id.txt
+          if git diff --staged --quiet; then
+            echo "No artifact changes to commit."
+          else
+            git commit -m "chore(ci): store latest MLflow model artifacts (run ${MLFLOW_RUN_ID}) [skip ci]"
+            git push
+          fi
+
+      - name: Build Docker Model
+        run: |
+          mlflow models build-docker \
+            --model-uri "runs:/${MLFLOW_RUN_ID}/model" \
+            --name "diabetes-risk-model"
+
+      - name: Log in to Docker Hub
+        if: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' && github.event_name != 'pull_request' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Tag Docker Image
+        if: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' && github.event_name != 'pull_request' }}
+        run: |
+          docker tag diabetes-risk-model:latest "${{ secrets.DOCKER_USERNAME }}/diabetes-risk-model:latest"
+          docker tag diabetes-risk-model:latest "${{ secrets.DOCKER_USERNAME }}/diabetes-risk-model:${MLFLOW_RUN_ID}"
+
+      - name: Push Docker Image
+        if: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' && github.event_name != 'pull_request' }}
+        run: |
+          docker push "${{ secrets.DOCKER_USERNAME }}/diabetes-risk-model:latest"
+          docker push "${{ secrets.DOCKER_USERNAME }}/diabetes-risk-model:${MLFLOW_RUN_ID}"

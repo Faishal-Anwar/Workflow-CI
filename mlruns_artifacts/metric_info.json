@@ -1,0 +1,15 @@
+{
+  "training_accuracy_score": 0.9720683467270032,
+  "training_precision_score": 0.9871848739495799,
+  "training_recall_score": 0.69245505452402,
+  "training_f1_score": 0.8139615451238524,
+  "training_roc_auc": 0.9824884261518578,
+  "training_log_loss": 0.07684124888331734,
+  "test_accuracy_score": 0.9712888796421513,
+  "test_precision_score": 0.9750830564784053,
+  "test_recall_score": 0.6922169811320755,
+  "test_f1_score": 0.8096551724137931,
+  "test_roc_auc": 0.9773222824215091,
+  "test_pr_auc": 0.8809622291969937,
+  "test_log_loss": 0.08379334700839476
+}
